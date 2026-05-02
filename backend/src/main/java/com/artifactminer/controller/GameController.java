@@ -174,10 +174,23 @@ public class GameController {
     }
 
     @PostMapping("/tools/equip")
-    public ResponseEntity<Map<String, Object>> equipTool(@RequestParam String type) {
+    public ResponseEntity<Map<String, Object>> equipTool(@RequestParam(required = false) String type) {
         GameState gameState = gameService.getOrCreateGameState();
+        
+        if (type == null || type.equalsIgnoreCase("null") || type.trim().isEmpty()) {
+            Map<String, Object> result = toolService.unequipTool(gameState.getId());
+            return ResponseEntity.ok(result);
+        }
+        
         ToolType toolType = ToolType.valueOf(type.toUpperCase());
         Map<String, Object> result = toolService.equipTool(gameState.getId(), toolType);
+        return ResponseEntity.ok(result);
+    }
+
+    @PostMapping("/tools/unequip")
+    public ResponseEntity<Map<String, Object>> unequipTool() {
+        GameState gameState = gameService.getOrCreateGameState();
+        Map<String, Object> result = toolService.unequipTool(gameState.getId());
         return ResponseEntity.ok(result);
     }
 

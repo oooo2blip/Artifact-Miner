@@ -26,6 +26,9 @@ public class GameService {
     @Autowired
     private StratumRepository stratumRepository;
 
+    @Autowired
+    private EventStateRepository eventStateRepository;
+
     private final Random random = new Random();
     private final EventConfig eventConfig = new EventConfig();
     private final int MAX_UPGRADE_LEVEL = 10;
@@ -239,6 +242,8 @@ public class GameService {
                             event.setName("化石群");
                             event.setFragmentBonus(2);
                             event.setMessage("🦴 发现了化石群！下次获得碎片时额外+2");
+                            EventState fossilState = EventState.createFossilClusterEvent(2);
+                            eventStateRepository.save(fossilState);
                         } else {
                             event.setType(DigEvent.DigEventType.TIME_RIFT);
                             event.setName("时空裂隙");
@@ -315,17 +320,45 @@ public class GameService {
         }
 
         ArtifactDefinition selectedArtifact = artifacts.get(random.nextInt(artifacts.size()));
+        int fragmentBonus = 0;
+        EventState activeFossilEvent = null;
+
+        List<EventState> activeEvents = eventStateRepository.findByIsActiveTrueAndUsesRemainingGreaterThan(0);
+        for (EventState state : activeEvents) {
+            if (state.getEventType() == DigEvent.DigEventType.FOSSIL_CLUSTER && 
+                state.getFragmentBonus() != null && 
+                state.getFragmentBonus() > 0) {
+                fragmentBonus = state.getFragmentBonus();
+                activeFossilEvent = state;
+                break;
+            }
+        }
 
         Optional<FragmentCollection> existingCollection = fragmentCollectionRepository.findByArtifactDefinition_Id(selectedArtifact.getId());
         FragmentCollection collection;
+        int fragmentsToAdd = 1 + fragmentBonus;
 
         if (existingCollection.isPresent()) {
             collection = existingCollection.get();
             if (collection.getIsCompleted()) {
-                gameState.addMinerals(5);
+                int bonusMinerals = 5 + (fragmentBonus > 0 ? 3 : 0);
+                gameState.addMinerals(bonusMinerals);
                 gameStateRepository.save(gameState);
-                DigResult result = new DigResult(DigResult.DigResultType.MINERAL, 5);
-                result.setMessage("获得重复碎片，转化为 5 个矿物！");
+                
+                if (activeFossilEvent != null) {
+                    activeFossilEvent.setUsesRemaining(activeFossilEvent.getUsesRemaining() - 1);
+                    if (activeFossilEvent.getUsesRemaining() <= 0) {
+                        activeFossilEvent.setIsActive(false);
+                    }
+                    eventStateRepository.save(activeFossilEvent);
+                }
+                
+                DigResult result = new DigResult(DigResult.DigResultType.MINERAL, bonusMinerals);
+                if (fragmentBonus > 0) {
+                    result.setMessage("获得重复碎片，因化石群加成转化为 " + bonusMinerals + " 个矿物！");
+                } else {
+                    result.setMessage("获得重复碎片，转化为 5 个矿物！");
+                }
                 result.setStratumCode(stratum.getCode());
                 result.setStratumName(stratum.getName());
                 result.setDepthCode(depth.getCode());
@@ -336,13 +369,24 @@ public class GameService {
             collection = new FragmentCollection(selectedArtifact);
         }
 
-        collection.addFragment();
+        for (int i = 0; i < fragmentsToAdd; i++) {
+            collection.addFragment();
+        }
         fragmentCollectionRepository.save(collection);
+
+        if (activeFossilEvent != null) {
+            activeFossilEvent.setUsesRemaining(activeFossilEvent.getUsesRemaining() - 1);
+            if (activeFossilEvent.getUsesRemaining() <= 0) {
+                activeFossilEvent.setIsActive(false);
+            }
+            eventStateRepository.save(activeFossilEvent);
+        }
 
         if (collection.canSynthesize()) {
             return synthesizeArtifact(gameState, collection, selectedArtifact, stratum, depth);
         }
 
+        String bonusText = fragmentBonus > 0 ? "（化石群加成 +" + fragmentBonus + "）" : "";
         DigResult result = new DigResult(
             DigResult.DigResultType.FRAGMENT,
             selectedArtifact,
@@ -350,7 +394,7 @@ public class GameService {
             selectedArtifact.getFragmentsRequired()
         );
         result.setMessage("获得了「" + selectedArtifact.getName() + "」碎片！(" + 
-            collection.getFragmentsCollected() + "/" + selectedArtifact.getFragmentsRequired() + ")");
+            collection.getFragmentsCollected() + "/" + selectedArtifact.getFragmentsRequired() + ")" + bonusText);
         result.setStratumCode(stratum.getCode());
         result.setStratumName(stratum.getName());
         result.setDepthCode(depth.getCode());
@@ -646,6 +690,7 @@ public class GameService {
     public void resetGame() {
         collectedArtifactRepository.deleteAll();
         fragmentCollectionRepository.deleteAll();
+        eventStateRepository.deleteAll();
         gameStateRepository.deleteAll();
         stratumRepository.deleteAll();
     }

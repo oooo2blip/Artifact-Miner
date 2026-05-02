@@ -13,16 +13,36 @@ export const gameApi = {
     return api.get('/state')
   },
   
-  dig() {
-    return api.post('/dig')
+  dig(depth = 'shallow') {
+    return api.post(`/dig?depth=${depth}`)
   },
   
-  upgrade() {
-    return api.post('/upgrade')
+  upgrade(type) {
+    return api.post(`/upgrade?type=${type}`)
+  },
+  
+  getUpgrades() {
+    return api.get('/upgrades')
+  },
+  
+  getStrata() {
+    return api.get('/strata')
+  },
+  
+  unlockStratum(code) {
+    return api.post(`/strata/unlock?code=${code}`)
+  },
+  
+  selectStratum(code) {
+    return api.post(`/strata/select?code=${code}`)
   },
   
   getArtifacts() {
     return api.get('/artifacts')
+  },
+  
+  getArtifactCodex() {
+    return api.get('/artifacts/codex')
   },
   
   getCollectedArtifacts() {

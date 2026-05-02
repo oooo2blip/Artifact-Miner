@@ -22,6 +22,18 @@ public class GameState {
     @Column(name = "artifacts_collected", nullable = false)
     private Integer artifactsCollected = 0;
     
+    @Column(name = "current_stratum", nullable = false)
+    private String currentStratum = "SURFACE";
+    
+    @Column(name = "efficiency_level", nullable = false)
+    private Integer efficiencyLevel = 1;
+    
+    @Column(name = "rarity_level", nullable = false)
+    private Integer rarityLevel = 1;
+    
+    @Column(name = "stability_level", nullable = false)
+    private Integer stabilityLevel = 1;
+    
     @Version
     private Long version;
 
@@ -86,5 +98,49 @@ public class GameState {
 
     public void incrementArtifactsCollected() {
         this.artifactsCollected++;
+    }
+
+    public String getCurrentStratum() {
+        return currentStratum;
+    }
+
+    public void setCurrentStratum(String currentStratum) {
+        this.currentStratum = currentStratum;
+    }
+
+    public Integer getEfficiencyLevel() {
+        return efficiencyLevel;
+    }
+
+    public void setEfficiencyLevel(Integer efficiencyLevel) {
+        this.efficiencyLevel = efficiencyLevel;
+    }
+
+    public void incrementEfficiencyLevel() {
+        this.efficiencyLevel++;
+    }
+
+    public Integer getRarityLevel() {
+        return rarityLevel;
+    }
+
+    public void setRarityLevel(Integer rarityLevel) {
+        this.rarityLevel = rarityLevel;
+    }
+
+    public void incrementRarityLevel() {
+        this.rarityLevel++;
+    }
+
+    public Integer getStabilityLevel() {
+        return stabilityLevel;
+    }
+
+    public void setStabilityLevel(Integer stabilityLevel) {
+        this.stabilityLevel = stabilityLevel;
+    }
+
+    public void incrementStabilityLevel() {
+        this.stabilityLevel++;
     }
 }

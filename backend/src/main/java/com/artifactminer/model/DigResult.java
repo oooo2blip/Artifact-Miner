@@ -10,12 +10,20 @@ public class DigResult {
     private Boolean artifactSynthesized;
     private ArtifactDefinition synthesizedArtifact;
     private String message;
+    
+    private DigEvent event;
+    private String stratumCode;
+    private String stratumName;
+    private String depthCode;
+    private String depthName;
 
     public enum DigResultType {
         MINERAL,
         FRAGMENT,
         EMPTY,
-        SYNTHESIZED
+        SYNTHESIZED,
+        EVENT,
+        DIRECT_ARTIFACT
     }
 
     public DigResult() {
@@ -101,5 +109,45 @@ public class DigResult {
 
     public void setMessage(String message) {
         this.message = message;
+    }
+
+    public DigEvent getEvent() {
+        return event;
+    }
+
+    public void setEvent(DigEvent event) {
+        this.event = event;
+    }
+
+    public String getStratumCode() {
+        return stratumCode;
+    }
+
+    public void setStratumCode(String stratumCode) {
+        this.stratumCode = stratumCode;
+    }
+
+    public String getStratumName() {
+        return stratumName;
+    }
+
+    public void setStratumName(String stratumName) {
+        this.stratumName = stratumName;
+    }
+
+    public String getDepthCode() {
+        return depthCode;
+    }
+
+    public void setDepthCode(String depthCode) {
+        this.depthCode = depthCode;
+    }
+
+    public String getDepthName() {
+        return depthName;
+    }
+
+    public void setDepthName(String depthName) {
+        this.depthName = depthName;
     }
 }

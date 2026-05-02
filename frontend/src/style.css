@@ -20,6 +20,22 @@ body {
   overflow-x: hidden;
 }
 
+@layer base {
+  :root {
+    --geode-green: #34d399;
+    --geode-cyan: #22d3ee;
+    --geode-blue: #60a5fa;
+    --geode-purple: #c084fc;
+    --geode-amber: #fbbf24;
+    --geode-red: #f87171;
+    
+    --stratum-surface: #34d399;
+    --stratum-normal: #fbbf24;
+    --stratum-ancient: #22d3ee;
+    --stratum-abyss: #f87171;
+  }
+}
+
 @layer utilities {
   .text-shadow-glow {
     text-shadow: 0 0 10px rgba(245, 158, 11, 0.5);
@@ -27,6 +43,10 @@ body {
   
   .bg-gradient-underground {
     background: linear-gradient(180deg, #0a0a0f 0%, #12121a 50%, #1a1a25 100%);
+  }
+  
+  .bg-gradient-geode {
+    background: linear-gradient(135deg, #065f46 0%, #1e40af 50%, #7c3aed 100%);
   }
   
   .bg-gradient-button {
@@ -39,6 +59,20 @@ body {
   
   .bg-gradient-button:active {
     background: linear-gradient(180deg, #d97706 0%, #b45309 50%, #92400e 100%);
+  }
+  
+  .bg-gradient-panel {
+    background: linear-gradient(180deg, rgba(26, 26, 37, 0.8) 0%, rgba(18, 18, 26, 0.9) 100%);
+  }
+  
+  .bg-geode-scan {
+    background: linear-gradient(90deg, 
+      transparent 0%, 
+      rgba(34, 211, 238, 0.03) 25%, 
+      rgba(34, 211, 238, 0.08) 50%, 
+      rgba(34, 211, 238, 0.03) 75%, 
+      transparent 100%
+    );
   }
   
   .border-glow-mineral {
@@ -66,6 +100,22 @@ body {
     animation: pulse-glow 2s ease-in-out infinite;
   }
   
+  .border-glow-stratum-surface {
+    box-shadow: 0 0 12px rgba(52, 211, 153, 0.4), inset 0 0 12px rgba(52, 211, 153, 0.1);
+  }
+  
+  .border-glow-stratum-normal {
+    box-shadow: 0 0 12px rgba(251, 191, 36, 0.4), inset 0 0 12px rgba(251, 191, 36, 0.1);
+  }
+  
+  .border-glow-stratum-ancient {
+    box-shadow: 0 0 12px rgba(34, 211, 238, 0.4), inset 0 0 12px rgba(34, 211, 238, 0.1);
+  }
+  
+  .border-glow-stratum-abyss {
+    box-shadow: 0 0 15px rgba(248, 113, 113, 0.5), inset 0 0 15px rgba(248, 113, 113, 0.15);
+  }
+  
   .scrollbar-hidden::-webkit-scrollbar {
     display: none;
   }
@@ -73,5 +123,140 @@ body {
   .scrollbar-hidden {
     -ms-overflow-style: none;
     scrollbar-width: none;
+  }
+  
+  .geode-scanner {
+    position: relative;
+    overflow: hidden;
+  }
+  
+  .geode-scanner::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, 
+      transparent 0%, 
+      rgba(34, 211, 238, 0.05) 50%, 
+      transparent 100%
+    );
+    animation: scan 3s linear infinite;
+    pointer-events: none;
+  }
+  
+  .stratum-indicator {
+    position: relative;
+  }
+  
+  .stratum-indicator::after {
+    content: '';
+    position: absolute;
+    bottom: -4px;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, 
+      var(--stratum-surface) 0%, 
+      var(--stratum-normal) 33%, 
+      var(--stratum-ancient) 66%, 
+      var(--stratum-abyss) 100%
+    );
+    opacity: 0.6;
+  }
+  
+  .depths-pattern {
+    background-image: 
+      radial-gradient(circle at 20% 80%, rgba(34, 211, 238, 0.03) 0%, transparent 50%),
+      radial-gradient(circle at 80% 20%, rgba(168, 85, 247, 0.03) 0%, transparent 50%),
+      radial-gradient(circle at 50% 50%, rgba(245, 158, 11, 0.02) 0%, transparent 70%);
+  }
+  
+  .sonar-ring {
+    position: relative;
+  }
+  
+  .sonar-ring::before,
+  .sonar-ring::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    border: 2px solid rgba(34, 211, 238, 0.3);
+    border-radius: 50%;
+    animation: sonar-expand 2s ease-out infinite;
+    pointer-events: none;
+  }
+  
+  .sonar-ring::after {
+    animation-delay: 1s;
+  }
+}
+
+@keyframes scan {
+  0% {
+    left: -100%;
+  }
+  100% {
+    left: 100%;
+  }
+}
+
+@keyframes sonar-expand {
+  0% {
+    width: 20px;
+    height: 20px;
+    opacity: 0.8;
+  }
+  100% {
+    width: 100px;
+    height: 100px;
+    opacity: 0;
+  }
+}
+
+@keyframes pulse-glow {
+  0%, 100% {
+    box-shadow: 0 0 20px rgba(245, 158, 11, 0.3), inset 0 0 20px rgba(245, 158, 11, 0.15);
+  }
+  50% {
+    box-shadow: 0 0 40px rgba(245, 158, 11, 0.6), inset 0 0 30px rgba(245, 158, 11, 0.25);
+  }
+}
+
+@keyframes dig-shake {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  25% {
+    transform: translateY(-10px) rotate(-2deg);
+  }
+  50% {
+    transform: translateY(0) rotate(0deg);
+  }
+  75% {
+    transform: translateY(-5px) rotate(2deg);
+  }
+}
+
+@keyframes float {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+@keyframes sparkle {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.5;
+    transform: scale(1.1);
   }
 }

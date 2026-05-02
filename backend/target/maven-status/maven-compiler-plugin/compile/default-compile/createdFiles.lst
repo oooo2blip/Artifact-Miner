@@ -1,0 +1,16 @@
+com\artifactminer\repository\FragmentCollectionRepository.class
+com\artifactminer\repository\ArtifactDefinitionRepository.class
+com\artifactminer\service\GameService.class
+com\artifactminer\controller\GameController.class
+com\artifactminer\model\DigResult$DigResultType.class
+com\artifactminer\model\GameState.class
+com\artifactminer\config\WebConfig.class
+com\artifactminer\repository\CollectedArtifactRepository.class
+com\artifactminer\model\FragmentCollection.class
+com\artifactminer\ArtifactMinerApplication.class
+com\artifactminer\model\CollectedArtifact.class
+com\artifactminer\model\ArtifactDefinition$Rarity.class
+com\artifactminer\model\ArtifactDefinition.class
+com\artifactminer\service\ArtifactInitializer.class
+com\artifactminer\model\DigResult.class
+com\artifactminer\repository\GameStateRepository.class

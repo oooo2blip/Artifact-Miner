@@ -12,7 +12,11 @@ export const useGameStore = defineStore('game', () => {
     currentStratum: 'SURFACE',
     efficiencyLevel: 1,
     rarityLevel: 1,
-    stabilityLevel: 1
+    stabilityLevel: 1,
+    worldSeed: 0,
+    currentExplorationX: 7,
+    currentExplorationY: 7,
+    explorationDepthLevel: 1
   })
 
   const collectedArtifacts = ref([])
@@ -35,6 +39,24 @@ export const useGameStore = defineStore('game', () => {
     { code: 'deep', name: '深层挖掘', description: '高风险，丰厚奖励', risk: '高', reward: '1.6x', icon: '🌀' }
   ])
 
+  const tools = ref([])
+  const equippedTool = ref(null)
+  const isToolLoading = ref(false)
+
+  const exploredTiles = ref([])
+  const explorationStatus = ref(null)
+  const isExploring = ref(false)
+  const isMining = ref(false)
+
+  const combinationRules = ref([])
+  const combinationHistory = ref([])
+  const combinationResult = ref(null)
+  const isCombining = ref(false)
+
+  const clues = ref([])
+  const clueSummary = ref(null)
+  const isCheckingClues = ref(false)
+
   const canUpgrade = computed(() => {
     return gameState.value.mineralCount >= gameState.value.upgradeCost
   })
@@ -52,7 +74,8 @@ export const useGameStore = defineStore('game', () => {
     collectedIds: [],
     totalCount: 0,
     collectedCount: 0,
-    completionRate: 0
+    completionRate: 0,
+    combinationRules: []
   })
 
   async function loadGameState() {
@@ -68,12 +91,22 @@ export const useGameStore = defineStore('game', () => {
         efficiencyLevel: data.efficiencyLevel || 1,
         rarityLevel: data.rarityLevel || 1,
         stabilityLevel: data.stabilityLevel || 1,
-        upgradeCost: data.upgradeCost || 10
+        upgradeCost: data.upgradeCost || 10,
+        worldSeed: data.worldSeed || 0,
+        currentExplorationX: data.currentExplorationX || 7,
+        currentExplorationY: data.currentExplorationY || 7,
+        explorationDepthLevel: data.explorationDepthLevel || 1
       }
       collectedArtifacts.value = data.collectedArtifacts || []
       ongoingCollections.value = data.ongoingCollections || []
       strata.value = data.strata || []
       upgradeBranches.value = data.upgradeBranches || []
+      
+      tools.value = data.tools || []
+      equippedTool.value = data.equippedTool || null
+      explorationStatus.value = data.explorationStatus || null
+      clueSummary.value = data.clueProgress || null
+      
       error.value = null
     } catch (err) {
       console.error('Failed to load game state:', err)
@@ -85,6 +118,7 @@ export const useGameStore = defineStore('game', () => {
     try {
       const response = await gameApi.getArtifactCodex()
       codexData.value = response.data
+      combinationRules.value = response.data.combinationRules || []
     } catch (err) {
       console.error('Failed to load codex:', err)
     }
@@ -193,6 +227,248 @@ export const useGameStore = defineStore('game', () => {
       console.error('Select stratum failed:', err)
       error.value = '切换地层失败，请稍后重试'
       throw err
+    }
+  }
+
+  async function unlockTool(type) {
+    if (isToolLoading.value) return
+    
+    isToolLoading.value = true
+    error.value = null
+    
+    try {
+      const response = await gameApi.unlockTool(type)
+      const result = response.data
+      
+      if (result.success) {
+        showNotificationMessage(result.message)
+        await loadGameState()
+      } else {
+        error.value = result.message
+        showNotificationMessage(result.message)
+      }
+      
+      return result
+    } catch (err) {
+      console.error('Unlock tool failed:', err)
+      error.value = '解锁工具失败，请稍后重试'
+      throw err
+    } finally {
+      isToolLoading.value = false
+    }
+  }
+
+  async function equipTool(type) {
+    if (isToolLoading.value) return
+    
+    isToolLoading.value = true
+    error.value = null
+    
+    try {
+      const response = await gameApi.equipTool(type)
+      const result = response.data
+      
+      if (result.success) {
+        showNotificationMessage(result.message)
+        await loadGameState()
+      } else {
+        error.value = result.message
+        showNotificationMessage(result.message)
+      }
+      
+      return result
+    } catch (err) {
+      console.error('Equip tool failed:', err)
+      error.value = '装备工具失败，请稍后重试'
+      throw err
+    } finally {
+      isToolLoading.value = false
+    }
+  }
+
+  async function upgradeTool(type) {
+    if (isToolLoading.value) return
+    
+    isToolLoading.value = true
+    error.value = null
+    
+    try {
+      const response = await gameApi.upgradeTool(type)
+      const result = response.data
+      
+      if (result.success) {
+        showNotificationMessage(result.message)
+        await loadGameState()
+      } else {
+        error.value = result.message
+        showNotificationMessage(result.message)
+      }
+      
+      return result
+    } catch (err) {
+      console.error('Upgrade tool failed:', err)
+      error.value = '升级工具失败，请稍后重试'
+      throw err
+    } finally {
+      isToolLoading.value = false
+    }
+  }
+
+  async function repairTool(type) {
+    if (isToolLoading.value) return
+    
+    isToolLoading.value = true
+    error.value = null
+    
+    try {
+      const response = await gameApi.repairTool(type)
+      const result = response.data
+      
+      if (result.success) {
+        showNotificationMessage(result.message)
+        await loadGameState()
+      } else {
+        error.value = result.message
+        showNotificationMessage(result.message)
+      }
+      
+      return result
+    } catch (err) {
+      console.error('Repair tool failed:', err)
+      error.value = '修复工具失败，请稍后重试'
+      throw err
+    } finally {
+      isToolLoading.value = false
+    }
+  }
+
+  async function explore(x, y, depthLevel = 1) {
+    if (isExploring.value) return
+    
+    isExploring.value = true
+    error.value = null
+    
+    try {
+      const response = await gameApi.explore(x, y, depthLevel)
+      const result = response.data
+      
+      if (result.success) {
+        await loadGameState()
+        await loadExploredTiles(depthLevel)
+      } else {
+        error.value = result.message
+      }
+      
+      return result
+    } catch (err) {
+      console.error('Explore failed:', err)
+      error.value = '探索失败，请稍后重试'
+      throw err
+    } finally {
+      isExploring.value = false
+    }
+  }
+
+  async function minePosition(x, y, depthLevel = 1) {
+    if (isMining.value) return
+    
+    isMining.value = true
+    error.value = null
+    
+    try {
+      const response = await gameApi.minePosition(x, y, depthLevel)
+      const result = response.data
+      
+      if (result.success) {
+        await loadGameState()
+        await loadExploredTiles(depthLevel)
+      } else {
+        error.value = result.message
+      }
+      
+      return result
+    } catch (err) {
+      console.error('Mine failed:', err)
+      error.value = '挖掘失败，请稍后重试'
+      throw err
+    } finally {
+      isMining.value = false
+    }
+  }
+
+  async function loadExploredTiles(depthLevel = 1) {
+    try {
+      const response = await gameApi.getExploredTiles(depthLevel)
+      exploredTiles.value = response.data
+    } catch (err) {
+      console.error('Failed to load explored tiles:', err)
+    }
+  }
+
+  async function attemptCombination(artifactIds) {
+    if (isCombining.value) return
+    
+    isCombining.value = true
+    error.value = null
+    
+    try {
+      const response = await gameApi.attemptCombination(artifactIds)
+      const result = response.data
+      
+      if (result.success) {
+        combinationResult.value = result
+        showNotificationMessage(result.message)
+        await loadGameState()
+        await loadCodex()
+      } else {
+        error.value = result.message
+        showNotificationMessage(result.message)
+      }
+      
+      return result
+    } catch (err) {
+      console.error('Combination failed:', err)
+      error.value = '组合失败，请稍后重试'
+      throw err
+    } finally {
+      isCombining.value = false
+    }
+  }
+
+  async function loadClues() {
+    try {
+      const response = await gameApi.getClues()
+      clues.value = response.data
+    } catch (err) {
+      console.error('Failed to load clues:', err)
+    }
+  }
+
+  async function checkClues() {
+    if (isCheckingClues.value) return
+    
+    isCheckingClues.value = true
+    error.value = null
+    
+    try {
+      const response = await gameApi.checkClues()
+      const result = response.data
+      
+      if (result.newlyUnlocked && result.newlyUnlocked.length > 0) {
+        result.newlyUnlocked.forEach(clue => {
+          showNotificationMessage(`📖 解锁了新的文明线索：「${clue.clueName}」`)
+        })
+        await loadClues()
+        await loadGameState()
+      }
+      
+      return result
+    } catch (err) {
+      console.error('Check clues failed:', err)
+      error.value = '检查线索失败，请稍后重试'
+      throw err
+    } finally {
+      isCheckingClues.value = false
     }
   }
 
@@ -317,6 +593,29 @@ export const useGameStore = defineStore('game', () => {
     return icons[type] || '❓'
   }
 
+  function getToolColor(toolType) {
+    const colors = {
+      'METAL_DETECTOR': 'text-blue-400',
+      'RELIC_RESONATOR': 'text-purple-400',
+      'DEEP_PROBE': 'text-cyan-400'
+    }
+    return colors[toolType] || 'text-gray-400'
+  }
+
+  function getStructureTypeColor(structureType) {
+    const colors = {
+      'MAIN_CORRIDOR': 'bg-amber-600/30',
+      'BRANCH_PASSAGE': 'bg-green-600/30',
+      'ENCLOSED_CHAMBER': 'bg-purple-600/30',
+      'MINERAL_VEIN': 'bg-blue-600/30',
+      'FRAGMENT_CACHE': 'bg-pink-600/30',
+      'NATURAL_CAVE': 'bg-gray-600/30',
+      'ANCIENT_RUINS': 'bg-yellow-600/30',
+      'ABYSSAL_PIT': 'bg-red-600/30'
+    }
+    return colors[structureType] || 'bg-gray-600/20'
+  }
+
   return {
     gameState,
     collectedArtifacts,
@@ -334,6 +633,20 @@ export const useGameStore = defineStore('game', () => {
     selectedDepth,
     digDepths,
     codexData,
+    tools,
+    equippedTool,
+    isToolLoading,
+    exploredTiles,
+    explorationStatus,
+    isExploring,
+    isMining,
+    combinationRules,
+    combinationHistory,
+    combinationResult,
+    isCombining,
+    clues,
+    clueSummary,
+    isCheckingClues,
     canUpgrade,
     progressPercentage,
     currentStratumInfo,
@@ -355,6 +668,18 @@ export const useGameStore = defineStore('game', () => {
     getStratumBgColor,
     getStratumBorderClass,
     getEventTypeColor,
-    getEventIcon
+    getEventIcon,
+    unlockTool,
+    equipTool,
+    upgradeTool,
+    repairTool,
+    explore,
+    minePosition,
+    loadExploredTiles,
+    attemptCombination,
+    loadClues,
+    checkClues,
+    getToolColor,
+    getStructureTypeColor
   }
 })

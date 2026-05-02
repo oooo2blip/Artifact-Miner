@@ -29,6 +29,18 @@ public class GameService {
     @Autowired
     private EventStateRepository eventStateRepository;
 
+    @Autowired
+    private ToolService toolService;
+
+    @Autowired
+    private ExplorationService explorationService;
+
+    @Autowired
+    private CivilizationClueService civilizationClueService;
+
+    @Autowired
+    private ArtifactCombinationService artifactCombinationService;
+
     private final Random random = new Random();
     private final EventConfig eventConfig = new EventConfig();
     private final int MAX_UPGRADE_LEVEL = 10;
@@ -103,10 +115,16 @@ public class GameService {
     @Transactional
     public GameState getOrCreateGameState() {
         initializeStrata();
-        return gameStateRepository.findAll().stream().findFirst().orElseGet(() -> {
+        GameState gameState = gameStateRepository.findAll().stream().findFirst().orElseGet(() -> {
             GameState newState = new GameState();
+            newState.setWorldSeed(System.currentTimeMillis());
             return gameStateRepository.save(newState);
         });
+
+        toolService.initializeTools(gameState.getId());
+        civilizationClueService.initializeCluesAndProgress(gameState.getId());
+        
+        return gameState;
     }
 
     @Transactional
@@ -115,26 +133,29 @@ public class GameService {
         gameState.incrementTotalDigs();
         gameStateRepository.save(gameState);
 
+        Map<String, Double> toolMultipliers = toolService.getEquippedToolMultipliers(gameState.getId());
+        boolean toolUsed = toolService.useEquippedTool(gameState.getId());
+
         Stratum currentStratum = getCurrentStratum(gameState);
         DigDepth depth = DigDepth.fromCode(depthCode);
 
-        DigResult eventResult = tryTriggerEvent(gameState, currentStratum, depth);
+        DigResult eventResult = tryTriggerEvent(gameState, currentStratum, depth, toolMultipliers);
         if (eventResult != null) {
             return eventResult;
         }
 
-        double[] probabilities = getProbabilities(gameState, currentStratum, depth);
+        double[] probabilities = getProbabilities(gameState, currentStratum, depth, toolMultipliers);
         double roll = random.nextDouble();
 
         double cumulative = 0.0;
         cumulative += probabilities[0];
         if (roll < cumulative) {
-            return generateMineralResult(gameState, currentStratum, depth);
+            return generateMineralResult(gameState, currentStratum, depth, toolMultipliers);
         }
 
         cumulative += probabilities[1];
         if (roll < cumulative) {
-            return generateFragmentResult(gameState, currentStratum, depth);
+            return generateFragmentResult(gameState, currentStratum, depth, toolMultipliers);
         }
 
         return generateEmptyResult(currentStratum, depth);
@@ -145,7 +166,8 @@ public class GameService {
             .orElseGet(() -> stratumRepository.findByDepthLevel(1).orElseThrow());
     }
 
-    private double[] getProbabilities(GameState gameState, Stratum stratum, DigDepth depth) {
+    private double[] getProbabilities(GameState gameState, Stratum stratum, DigDepth depth, 
+                                       Map<String, Double> toolMultipliers) {
         double baseMineralProb = stratum.getMineralProb();
         double baseFragmentProb = stratum.getFragmentProb();
         double baseEmptyProb = stratum.getEmptyProb();
@@ -156,10 +178,17 @@ public class GameService {
         int stabilityLevel = gameState.getStabilityLevel();
         double emptyReduction = Math.min(0.15, stabilityLevel * 0.02);
 
+        double mineralToolBonus = toolMultipliers.getOrDefault("mineral", 1.0) - 1.0;
+        double fragmentToolBonus = toolMultipliers.getOrDefault("fragment", 1.0) - 1.0;
+
         double[] result = new double[3];
-        result[0] = baseMineralProb;
-        result[1] = baseFragmentProb + fragmentBonus;
+        result[0] = baseMineralProb + mineralToolBonus * 0.1;
+        result[1] = baseFragmentProb + fragmentBonus + fragmentToolBonus * 0.1;
         result[2] = baseEmptyProb - emptyReduction;
+
+        result[0] = Math.max(0.1, result[0]);
+        result[1] = Math.max(0.1, result[1]);
+        result[2] = Math.max(0.05, result[2]);
 
         double total = result[0] + result[1] + result[2];
         if (total > 0) {
@@ -171,7 +200,8 @@ public class GameService {
         return result;
     }
 
-    private DigResult tryTriggerEvent(GameState gameState, Stratum stratum, DigDepth depth) {
+    private DigResult tryTriggerEvent(GameState gameState, Stratum stratum, DigDepth depth,
+                                        Map<String, Double> toolMultipliers) {
         double eventProb = eventConfig.getEventProbability() + depth.getRiskProbability();
         
         int stabilityLevel = gameState.getStabilityLevel();
@@ -220,6 +250,8 @@ public class GameService {
                         gameState.incrementArtifactsCollected();
                         event.setDirectArtifact(artifact);
                         event.setMessage("🏺 惊世发现！直接获得了完整遗物「" + artifact.getName() + "」！");
+                        
+                        civilizationClueService.checkAndUnlockClues(gameState.getId());
                     } else {
                         int bonus = random.nextInt(15) + 10;
                         gameState.addMinerals(bonus);
@@ -289,7 +321,8 @@ public class GameService {
         return collectedArtifactRepository.findByArtifactDefinition_Id(artifact.getId()).isPresent();
     }
 
-    private DigResult generateMineralResult(GameState gameState, Stratum stratum, DigDepth depth) {
+    private DigResult generateMineralResult(GameState gameState, Stratum stratum, DigDepth depth,
+                                              Map<String, Double> toolMultipliers) {
         int efficiencyLevel = gameState.getEfficiencyLevel();
         double efficiencyBonus = 1.0 + (efficiencyLevel - 1) * 0.1;
 
@@ -297,7 +330,8 @@ public class GameService {
         int baseMax = stratum.getMineralMax();
         int baseAmount = random.nextInt(baseMax - baseMin + 1) + baseMin;
         
-        int totalMinerals = (int) Math.round(baseAmount * depth.getRewardMultiplier() * efficiencyBonus);
+        double toolBonus = toolMultipliers.getOrDefault("mineral", 1.0);
+        int totalMinerals = (int) Math.round(baseAmount * depth.getRewardMultiplier() * efficiencyBonus * toolBonus);
 
         gameState.addMinerals(totalMinerals);
         gameStateRepository.save(gameState);
@@ -311,12 +345,13 @@ public class GameService {
         return result;
     }
 
-    private DigResult generateFragmentResult(GameState gameState, Stratum stratum, DigDepth depth) {
-        ArtifactDefinition.Rarity rarity = selectRarity(gameState, stratum, depth);
+    private DigResult generateFragmentResult(GameState gameState, Stratum stratum, DigDepth depth,
+                                               Map<String, Double> toolMultipliers) {
+        ArtifactDefinition.Rarity rarity = selectRarity(gameState, stratum, depth, toolMultipliers);
         List<ArtifactDefinition> artifacts = artifactDefinitionRepository.findByRarity(rarity);
 
         if (artifacts.isEmpty()) {
-            return generateMineralResult(gameState, stratum, depth);
+            return generateMineralResult(gameState, stratum, depth, toolMultipliers);
         }
 
         ArtifactDefinition selectedArtifact = artifacts.get(random.nextInt(artifacts.size()));
@@ -402,8 +437,9 @@ public class GameService {
         return result;
     }
 
-    private ArtifactDefinition.Rarity selectRarity(GameState gameState, Stratum stratum, DigDepth depth) {
-        double[] rarityWeights = getRarityWeights(gameState, stratum, depth);
+    private ArtifactDefinition.Rarity selectRarity(GameState gameState, Stratum stratum, DigDepth depth,
+                                                     Map<String, Double> toolMultipliers) {
+        double[] rarityWeights = getRarityWeights(gameState, stratum, depth, toolMultipliers);
         double roll = random.nextDouble();
         double cumulative = 0.0;
 
@@ -418,12 +454,14 @@ public class GameService {
         return ArtifactDefinition.Rarity.COMMON;
     }
 
-    private double[] getRarityWeights(GameState gameState, Stratum stratum, DigDepth depth) {
+    private double[] getRarityWeights(GameState gameState, Stratum stratum, DigDepth depth,
+                                        Map<String, Double> toolMultipliers) {
         int rarityLevel = gameState.getRarityLevel();
         double upgradeBonus = (rarityLevel - 1) * 0.015;
         double stratumBonus = stratum.getRarityBonus();
         double depthBonus = (depth.getRarityMultiplier() - 1.0);
-        double totalBonus = upgradeBonus + stratumBonus + depthBonus;
+        double fragmentToolBonus = (toolMultipliers.getOrDefault("fragment", 1.0) - 1.0) * 0.1;
+        double totalBonus = upgradeBonus + stratumBonus + depthBonus + fragmentToolBonus;
 
         double common = 0.45 - totalBonus;
         double uncommon = 0.30;
@@ -456,6 +494,8 @@ public class GameService {
 
         gameState.incrementArtifactsCollected();
         gameStateRepository.save(gameState);
+        
+        civilizationClueService.checkAndUnlockClues(gameState.getId());
 
         DigResult result = new DigResult(DigResult.DigResultType.SYNTHESIZED, artifact, 
             artifact.getFragmentsRequired(), artifact.getFragmentsRequired());

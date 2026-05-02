@@ -34,6 +34,18 @@ public class GameState {
     @Column(name = "stability_level", nullable = false)
     private Integer stabilityLevel = 1;
     
+    @Column(name = "world_seed", nullable = false)
+    private Long worldSeed = System.currentTimeMillis();
+    
+    @Column(name = "current_exploration_x", nullable = false)
+    private Integer currentExplorationX = 7;
+    
+    @Column(name = "current_exploration_y", nullable = false)
+    private Integer currentExplorationY = 7;
+    
+    @Column(name = "exploration_depth_level", nullable = false)
+    private Integer explorationDepthLevel = 1;
+    
     @Version
     private Long version;
 
@@ -142,5 +154,37 @@ public class GameState {
 
     public void incrementStabilityLevel() {
         this.stabilityLevel++;
+    }
+
+    public Long getWorldSeed() {
+        return worldSeed;
+    }
+
+    public void setWorldSeed(Long worldSeed) {
+        this.worldSeed = worldSeed;
+    }
+
+    public Integer getCurrentExplorationX() {
+        return currentExplorationX;
+    }
+
+    public void setCurrentExplorationX(Integer currentExplorationX) {
+        this.currentExplorationX = currentExplorationX;
+    }
+
+    public Integer getCurrentExplorationY() {
+        return currentExplorationY;
+    }
+
+    public void setCurrentExplorationY(Integer currentExplorationY) {
+        this.currentExplorationY = currentExplorationY;
+    }
+
+    public Integer getExplorationDepthLevel() {
+        return explorationDepthLevel;
+    }
+
+    public void setExplorationDepthLevel(Integer explorationDepthLevel) {
+        this.explorationDepthLevel = explorationDepthLevel;
     }
 }

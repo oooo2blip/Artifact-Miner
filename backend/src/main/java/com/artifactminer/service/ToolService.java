@@ -128,6 +128,29 @@ public class ToolService {
     }
 
     @Transactional
+    public Map<String, Object> unequipTool(Long gameStateId) {
+        Map<String, Object> result = new HashMap<>();
+        
+        Optional<Tool> currentlyEquipped = toolRepository.findByGameStateIdAndIsEquippedTrue(gameStateId);
+        
+        if (currentlyEquipped.isEmpty()) {
+            result.put("success", false);
+            result.put("message", "当前没有装备中的工具");
+            return result;
+        }
+        
+        Tool tool = currentlyEquipped.get();
+        tool.setIsEquipped(false);
+        toolRepository.save(tool);
+        
+        result.put("success", true);
+        result.put("message", "已卸下「" + tool.getToolType().getName() + "」");
+        result.put("tool", tool);
+        
+        return result;
+    }
+
+    @Transactional
     public Map<String, Object> upgradeTool(Long gameStateId, ToolType toolType) {
         Map<String, Object> result = new HashMap<>();
         

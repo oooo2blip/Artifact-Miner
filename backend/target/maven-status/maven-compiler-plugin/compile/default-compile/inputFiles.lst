@@ -1,0 +1,14 @@
+C:\Users\lxy\Desktop\work\Artifact-Miner\backend\src\main\java\com\artifactminer\ArtifactMinerApplication.java
+C:\Users\lxy\Desktop\work\Artifact-Miner\backend\src\main\java\com\artifactminer\controller\GameController.java
+C:\Users\lxy\Desktop\work\Artifact-Miner\backend\src\main\java\com\artifactminer\repository\ArtifactDefinitionRepository.java
+C:\Users\lxy\Desktop\work\Artifact-Miner\backend\src\main\java\com\artifactminer\model\ArtifactDefinition.java
+C:\Users\lxy\Desktop\work\Artifact-Miner\backend\src\main\java\com\artifactminer\service\ArtifactInitializer.java
+C:\Users\lxy\Desktop\work\Artifact-Miner\backend\src\main\java\com\artifactminer\repository\FragmentCollectionRepository.java
+C:\Users\lxy\Desktop\work\Artifact-Miner\backend\src\main\java\com\artifactminer\model\DigResult.java
+C:\Users\lxy\Desktop\work\Artifact-Miner\backend\src\main\java\com\artifactminer\service\GameService.java
+C:\Users\lxy\Desktop\work\Artifact-Miner\backend\src\main\java\com\artifactminer\model\CollectedArtifact.java
+C:\Users\lxy\Desktop\work\Artifact-Miner\backend\src\main\java\com\artifactminer\repository\CollectedArtifactRepository.java
+C:\Users\lxy\Desktop\work\Artifact-Miner\backend\src\main\java\com\artifactminer\repository\GameStateRepository.java
+C:\Users\lxy\Desktop\work\Artifact-Miner\backend\src\main\java\com\artifactminer\model\GameState.java
+C:\Users\lxy\Desktop\work\Artifact-Miner\backend\src\main\java\com\artifactminer\model\FragmentCollection.java
+C:\Users\lxy\Desktop\work\Artifact-Miner\backend\src\main\java\com\artifactminer\config\WebConfig.java

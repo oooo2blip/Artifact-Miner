@@ -1,14 +1,12 @@
 package com.artifactminer.controller;
 
 import com.artifactminer.model.*;
-import com.artifactminer.service.GameService;
+import com.artifactminer.service.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 @RestController
 @RequestMapping("/api")
@@ -18,6 +16,18 @@ public class GameController {
     @Autowired
     private GameService gameService;
 
+    @Autowired
+    private ToolService toolService;
+
+    @Autowired
+    private ExplorationService explorationService;
+
+    @Autowired
+    private CivilizationClueService civilizationClueService;
+
+    @Autowired
+    private ArtifactCombinationService artifactCombinationService;
+
     @GetMapping("/state")
     public ResponseEntity<Map<String, Object>> getGameState() {
         GameState gameState = gameService.getOrCreateGameState();
@@ -26,6 +36,14 @@ public class GameController {
         List<FragmentCollection> ongoingCollections = gameService.getOngoingCollections();
         List<Stratum> strata = gameService.getAllStrata();
         List<UpgradeBranch> upgradeBranches = gameService.getUpgradeBranches(gameState);
+        
+        List<Tool> tools = toolService.getPlayerTools(gameState.getId());
+        Optional<Tool> equippedTool = toolService.getEquippedTool(gameState.getId());
+        
+        Map<String, Object> explorationStatus = explorationService.getExplorationStatus(
+            gameState.getId(), gameState.getExplorationDepthLevel());
+        
+        Map<String, Object> clueProgress = civilizationClueService.getProgressSummary(gameState.getId());
         
         Map<String, Object> result = new HashMap<>();
         result.put("mineralCount", gameState.getMineralCount());
@@ -41,6 +59,17 @@ public class GameController {
         result.put("ongoingCollections", ongoingCollections);
         result.put("strata", strata);
         result.put("upgradeBranches", upgradeBranches);
+        
+        result.put("worldSeed", gameState.getWorldSeed());
+        result.put("currentExplorationX", gameState.getCurrentExplorationX());
+        result.put("currentExplorationY", gameState.getCurrentExplorationY());
+        result.put("explorationDepthLevel", gameState.getExplorationDepthLevel());
+        
+        result.put("tools", tools);
+        result.put("equippedTool", equippedTool.orElse(null));
+        
+        result.put("explorationStatus", explorationStatus);
+        result.put("clueProgress", clueProgress);
         
         return ResponseEntity.ok(result);
     }
@@ -98,12 +127,15 @@ public class GameController {
             collectedMap.put(ca.getArtifactDefinition().getId().toString(), true);
         }
         
+        List<CombinationRule> rules = artifactCombinationService.getAvailableRules(false);
+        
         Map<String, Object> result = new HashMap<>();
         result.put("allArtifacts", allArtifacts);
         result.put("collectedIds", collectedMap.keySet());
         result.put("totalCount", allArtifacts.size());
         result.put("collectedCount", collected.size());
         result.put("completionRate", allArtifacts.isEmpty() ? 0 : (double) collected.size() / allArtifacts.size());
+        result.put("combinationRules", rules);
         
         return ResponseEntity.ok(result);
     }
@@ -124,5 +156,142 @@ public class GameController {
     public ResponseEntity<Void> resetGame() {
         gameService.resetGame();
         return ResponseEntity.ok().build();
+    }
+
+    @GetMapping("/tools")
+    public ResponseEntity<List<Tool>> getTools() {
+        GameState gameState = gameService.getOrCreateGameState();
+        List<Tool> tools = toolService.getPlayerTools(gameState.getId());
+        return ResponseEntity.ok(tools);
+    }
+
+    @PostMapping("/tools/unlock")
+    public ResponseEntity<Map<String, Object>> unlockTool(@RequestParam String type) {
+        GameState gameState = gameService.getOrCreateGameState();
+        ToolType toolType = ToolType.valueOf(type.toUpperCase());
+        Map<String, Object> result = toolService.unlockTool(gameState.getId(), toolType);
+        return ResponseEntity.ok(result);
+    }
+
+    @PostMapping("/tools/equip")
+    public ResponseEntity<Map<String, Object>> equipTool(@RequestParam String type) {
+        GameState gameState = gameService.getOrCreateGameState();
+        ToolType toolType = ToolType.valueOf(type.toUpperCase());
+        Map<String, Object> result = toolService.equipTool(gameState.getId(), toolType);
+        return ResponseEntity.ok(result);
+    }
+
+    @PostMapping("/tools/upgrade")
+    public ResponseEntity<Map<String, Object>> upgradeTool(@RequestParam String type) {
+        GameState gameState = gameService.getOrCreateGameState();
+        ToolType toolType = ToolType.valueOf(type.toUpperCase());
+        Map<String, Object> result = toolService.upgradeTool(gameState.getId(), toolType);
+        return ResponseEntity.ok(result);
+    }
+
+    @PostMapping("/tools/repair")
+    public ResponseEntity<Map<String, Object>> repairTool(@RequestParam String type) {
+        GameState gameState = gameService.getOrCreateGameState();
+        ToolType toolType = ToolType.valueOf(type.toUpperCase());
+        Map<String, Object> result = toolService.repairTool(gameState.getId(), toolType);
+        return ResponseEntity.ok(result);
+    }
+
+    @PostMapping("/explore")
+    public ResponseEntity<Map<String, Object>> explore(
+            @RequestParam int x, 
+            @RequestParam int y,
+            @RequestParam(required = false, defaultValue = "1") int depthLevel) {
+        GameState gameState = gameService.getOrCreateGameState();
+        Map<String, Object> result = explorationService.explorePosition(
+            gameState.getId(), x, y, depthLevel);
+        
+        if ((boolean) result.getOrDefault("success", false)) {
+            gameState.setCurrentExplorationX(x);
+            gameState.setCurrentExplorationY(y);
+            gameState.setExplorationDepthLevel(depthLevel);
+            gameService.gameStateRepository.save(gameState);
+        }
+        
+        return ResponseEntity.ok(result);
+    }
+
+    @PostMapping("/explore/mine")
+    public ResponseEntity<Map<String, Object>> minePosition(
+            @RequestParam int x, 
+            @RequestParam int y,
+            @RequestParam(required = false, defaultValue = "1") int depthLevel) {
+        GameState gameState = gameService.getOrCreateGameState();
+        Map<String, Object> result = explorationService.minePosition(
+            gameState.getId(), x, y, depthLevel);
+        return ResponseEntity.ok(result);
+    }
+
+    @GetMapping("/explore/status")
+    public ResponseEntity<Map<String, Object>> getExplorationStatus(
+            @RequestParam(required = false, defaultValue = "1") int depthLevel) {
+        GameState gameState = gameService.getOrCreateGameState();
+        Map<String, Object> result = explorationService.getExplorationStatus(
+            gameState.getId(), depthLevel);
+        return ResponseEntity.ok(result);
+    }
+
+    @GetMapping("/explore/tiles")
+    public ResponseEntity<List<ExploredTile>> getExploredTiles(
+            @RequestParam(required = false, defaultValue = "1") int depthLevel) {
+        GameState gameState = gameService.getOrCreateGameState();
+        List<ExploredTile> tiles = explorationService.getExploredTiles(
+            gameState.getId(), depthLevel);
+        return ResponseEntity.ok(tiles);
+    }
+
+    @PostMapping("/combinations/attempt")
+    public ResponseEntity<Map<String, Object>> attemptCombination(@RequestBody List<Long> artifactIds) {
+        GameState gameState = gameService.getOrCreateGameState();
+        Map<String, Object> result = artifactCombinationService.attemptCombination(
+            gameState.getId(), artifactIds);
+        return ResponseEntity.ok(result);
+    }
+
+    @GetMapping("/combinations/rules")
+    public ResponseEntity<List<CombinationRule>> getCombinationRules(
+            @RequestParam(required = false, defaultValue = "false") boolean includeHidden) {
+        List<CombinationRule> rules = artifactCombinationService.getAvailableRules(includeHidden);
+        return ResponseEntity.ok(rules);
+    }
+
+    @GetMapping("/combinations/rules/for-artifact")
+    public ResponseEntity<List<CombinationRule>> getRulesForArtifact(@RequestParam Long artifactId) {
+        List<CombinationRule> rules = artifactCombinationService.getRulesForArtifact(artifactId);
+        return ResponseEntity.ok(rules);
+    }
+
+    @GetMapping("/combinations/history")
+    public ResponseEntity<List<Map<String, Object>>> getCombinationHistory() {
+        GameState gameState = gameService.getOrCreateGameState();
+        List<Map<String, Object>> history = artifactCombinationService.getPlayerCombinations(
+            gameState.getId());
+        return ResponseEntity.ok(history);
+    }
+
+    @GetMapping("/clues")
+    public ResponseEntity<List<ClueProgress>> getClues() {
+        GameState gameState = gameService.getOrCreateGameState();
+        List<ClueProgress> progress = civilizationClueService.getPlayerProgress(gameState.getId());
+        return ResponseEntity.ok(progress);
+    }
+
+    @GetMapping("/clues/summary")
+    public ResponseEntity<Map<String, Object>> getClueSummary() {
+        GameState gameState = gameService.getOrCreateGameState();
+        Map<String, Object> summary = civilizationClueService.getProgressSummary(gameState.getId());
+        return ResponseEntity.ok(summary);
+    }
+
+    @PostMapping("/clues/check")
+    public ResponseEntity<Map<String, Object>> checkClues() {
+        GameState gameState = gameService.getOrCreateGameState();
+        Map<String, Object> result = civilizationClueService.checkAndUnlockClues(gameState.getId());
+        return ResponseEntity.ok(result);
     }
 }

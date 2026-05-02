@@ -55,6 +55,70 @@ export const gameApi = {
   
   resetGame() {
     return api.delete('/reset')
+  },
+
+  getTools() {
+    return api.get('/tools')
+  },
+  
+  unlockTool(type) {
+    return api.post(`/tools/unlock?type=${type}`)
+  },
+  
+  equipTool(type) {
+    return api.post(`/tools/equip?type=${type}`)
+  },
+  
+  upgradeTool(type) {
+    return api.post(`/tools/upgrade?type=${type}`)
+  },
+  
+  repairTool(type) {
+    return api.post(`/tools/repair?type=${type}`)
+  },
+
+  explore(x, y, depthLevel = 1) {
+    return api.post(`/explore?x=${x}&y=${y}&depthLevel=${depthLevel}`)
+  },
+  
+  minePosition(x, y, depthLevel = 1) {
+    return api.post(`/explore/mine?x=${x}&y=${y}&depthLevel=${depthLevel}`)
+  },
+  
+  getExplorationStatus(depthLevel = 1) {
+    return api.get(`/explore/status?depthLevel=${depthLevel}`)
+  },
+  
+  getExploredTiles(depthLevel = 1) {
+    return api.get(`/explore/tiles?depthLevel=${depthLevel}`)
+  },
+
+  attemptCombination(artifactIds) {
+    return api.post('/combinations/attempt', artifactIds)
+  },
+  
+  getCombinationRules(includeHidden = false) {
+    return api.get(`/combinations/rules?includeHidden=${includeHidden}`)
+  },
+  
+  getRulesForArtifact(artifactId) {
+    return api.get(`/combinations/rules/for-artifact?artifactId=${artifactId}`)
+  },
+  
+  getCombinationHistory() {
+    return api.get('/combinations/history')
+  },
+
+  getClues() {
+    return api.get('/clues')
+  },
+  
+  getClueSummary() {
+    return api.get('/clues/summary')
+  },
+  
+  checkClues() {
+    return api.post('/clues/check')
   }
 }
 

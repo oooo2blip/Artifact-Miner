@@ -16,15 +16,32 @@
               </span>
             </div>
             <div class="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-underground-700/50 border border-underground-600/50">
-              <span class="text-gray-400">📏</span>
-              <span class="text-cyan-400">
-                {{ gameStore.digDepths.find(d => d.code === gameStore.selectedDepth)?.name }}
+              <span class="text-gray-400">Seed:</span>
+              <span class="text-amber-400 font-mono">
+                {{ gameStore.gameState.worldSeed || '---' }}
               </span>
             </div>
           </div>
         </div>
         
         <div class="flex items-center gap-4">
+          <div class="flex items-center gap-2 bg-underground-700/50 rounded-lg p-1">
+            <button
+              @click="currentView = 'dig'"
+              class="px-4 py-2 rounded-md text-sm font-medium transition-all"
+              :class="currentView === 'dig' ? 'bg-amber-600/40 text-amber-300' : 'text-gray-400 hover:text-gray-300'"
+            >
+              ⛏️ 挖掘
+            </button>
+            <button
+              @click="currentView = 'explore'"
+              class="px-4 py-2 rounded-md text-sm font-medium transition-all"
+              :class="currentView === 'explore' ? 'bg-cyan-600/40 text-cyan-300' : 'text-gray-400 hover:text-gray-300'"
+            >
+              🗺️ 探索
+            </button>
+          </div>
+          
           <button
             @click="showCodex = true"
             class="flex items-center gap-2 px-4 py-2 rounded-lg bg-amber-600/20 hover:bg-amber-600/30 border border-amber-600/30 text-amber-400 transition-all"
@@ -51,7 +68,8 @@
 
     <main class="flex-1 p-4 md:p-6">
       <div class="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-4 gap-4 md:gap-6">
-        <div class="lg:col-span-3 space-y-4 md:space-y-6">
+        
+        <div v-if="currentView === 'dig'" class="lg:col-span-3 space-y-4 md:space-y-6">
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
             <DepthSelector />
             <StratumPanel />
@@ -62,10 +80,18 @@
           <DigResultDisplay v-if="gameStore.lastDigResult" />
         </div>
 
+        <div v-else-if="currentView === 'explore'" class="lg:col-span-3 space-y-4 md:space-y-6">
+          <UndergroundMap />
+        </div>
+
         <div class="space-y-4 md:space-y-6">
           <ResourcePanel />
           
+          <ToolBar />
+          
           <UpgradePanel />
+          
+          <CivilizationClues />
           
           <OngoingCollections />
           
@@ -103,12 +129,18 @@ import Notification from '@/components/Notification.vue'
 import StratumPanel from '@/components/StratumPanel.vue'
 import DepthSelector from '@/components/DepthSelector.vue'
 import ArtifactCodex from '@/components/ArtifactCodex.vue'
+import UndergroundMap from '@/components/UndergroundMap.vue'
+import ToolBar from '@/components/ToolBar.vue'
+import CivilizationClues from '@/components/CivilizationClues.vue'
 
 const gameStore = useGameStore()
 const showCodex = ref(false)
+const currentView = ref('dig')
 
 onMounted(() => {
   gameStore.loadGameState()
   gameStore.loadCodex()
+  gameStore.loadClues()
+  gameStore.loadExploredTiles(1)
 })
 </script>

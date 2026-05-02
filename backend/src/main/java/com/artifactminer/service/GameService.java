@@ -107,7 +107,7 @@ public class GameService {
 
         ArtifactDefinition selectedArtifact = artifacts.get(random.nextInt(artifacts.size()));
 
-        Optional<FragmentCollection> existingCollection = fragmentCollectionRepository.findByArtifactDefinition(selectedArtifact);
+        Optional<FragmentCollection> existingCollection = fragmentCollectionRepository.findByArtifactDefinition_Id(selectedArtifact.getId());
         FragmentCollection collection;
 
         if (existingCollection.isPresent()) {
